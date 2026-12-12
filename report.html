@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b2a5b" />
+  <meta name="robots" content="noindex" />
+  <title>Report WA — Kanvasing Mall</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .hero { padding-bottom: 84px; }
+    .hero h1 { font-size: 24px; }
+    .photo { border-radius: 14px; overflow: hidden; background: #0d1424; min-height: 160px; display: grid; place-items: center; }
+    .photo img { display: block; width: 100%; max-height: 440px; object-fit: contain; }
+    .cap {
+      white-space: pre-wrap; font-size: 14px; line-height: 1.55; margin: 14px 0 0;
+      padding: 14px; border-radius: 12px; background: #f6f8fb; border: 1px solid var(--line);
+    }
+    .actions { display: grid; gap: 10px; margin-top: 16px; }
+    .actions .btn { margin-top: 0; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+    .btn.wa { background: #1fa855; color: #fff; box-shadow: 0 6px 16px rgba(31,168,85,.3); }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .tip { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin: 14px 0 0; }
+    .state { text-align: center; padding: 40px 10px; color: var(--muted); }
+    .load { width: 28px; height: 28px; margin: 0 auto 12px; border: 3px solid #dde2ec; border-top-color: var(--navy); border-radius: 50%; animation: spin .7s linear infinite; }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="badge" id="badge">Report WhatsApp</div>
+      <h1 id="title">Kanvasing Mall</h1>
+      <p>Kirim foto + caption hasil kunjungan</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="card">
+      <div id="state" class="state"><div class="load"></div>Memuat data...</div>
+
+      <div id="content" hidden>
+        <div class="photo"><img id="img" alt="Foto merchant" /></div>
+        <div class="cap" id="cap"></div>
+
+        <div class="actions">
+          <button class="btn wa" id="btnShare">📤 Kirim ke WhatsApp (Foto + Caption)</button>
+          <div class="two">
+            <button class="btn ghost" id="btnCopy">📋 Copy Caption</button>
+            <button class="btn ghost" id="btnCopyImg">🖼 Copy Foto</button>
+          </div>
+          <div class="two">
+            <a class="btn ghost" id="btnDownload" download>⬇️ Download Foto</a>
+            <a class="btn ghost" id="btnWaText" target="_blank" rel="noopener">💬 WA Teks Saja</a>
+          </div>
+        </div>
+
+        <p class="tip">
+          <b>HP:</b> tekan "Kirim ke WhatsApp", pilih chat/grup. Caption otomatis ikut; jika tidak muncul, cukup <i style="color:inherit">paste</i> di kolom caption (sudah tersalin).<br />
+          <b>Laptop (WA Web/Desktop):</b> tekan "Copy Foto" → paste di chat, lalu "Copy Caption" → paste di kolom caption.
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script>
+  (() => {
+    "use strict";
+    const $ = (s) => document.querySelector(s);
+    const id = new URLSearchParams(location.search).get("id") || "";
+    let caption = "", photoBlob = null, fileName = "foto.jpg";
+
+    let tt;
+    function toast(msg, type = "") {
+      const el = $("#toast");
+      el.textContent = msg; el.className = "toast show " + type;
+      clearTimeout(tt); tt = setTimeout(() => (el.className = "toast " + type), 2800);
+    }
+    function fail(msg) { $("#state").innerHTML = "⚠️ " + msg; }
+
+    function b64ToBlob(b64, mime) {
+      const bin = atob(b64), arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return new Blob([arr], { type: mime || "image/jpeg" });
+    }
+
+    async function copyText(text) {
+      try { await navigator.clipboard.writeText(text); return true; }
+      catch {
+        const ta = document.createElement("textarea");
+        ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        let ok = false; try { ok = document.execCommand("copy"); } catch {}
+        ta.remove(); return ok;
+      }
+    }
+
+    async function toPng(blob) {
+      const bmp = await createImageBitmap(blob);
+      const cv = document.createElement("canvas");
+      cv.width = bmp.width; cv.height = bmp.height;
+      cv.getContext("2d").drawImage(bmp, 0, 0);
+      return new Promise((r) => cv.toBlob(r, "image/png"));
+    }
+
+    async function load() {
+      const url = (window.APP_CONFIG || {}).SCRIPT_URL || "";
+      if (!id) return fail("ID laporan tidak ada di link.");
+      if (!/^https:\/\/script\.google\.com\//.test(url)) return fail("URL Apps Script belum diatur di config.js.");
+      try {
+        const res = await fetch(url + "?id=" + encodeURIComponent(id));
+        const d = await res.json();
+        if (!d.ok) return fail(d.error || "Data tidak ditemukan.");
+
+        caption = d.caption || "";
+        $("#title").textContent = d.merchant || "Kanvasing Mall";
+        if (d.mall) $("#badge").textContent = "Report WA • " + d.mall;
+        document.title = "Report WA — " + (d.merchant || "");
+        $("#cap").textContent = caption;
+        $("#btnWaText").href = "https://wa.me/?text=" + encodeURIComponent(caption);
+
+        if (d.photo) {
+          photoBlob = b64ToBlob(d.photo, d.mime);
+          fileName = d.fileName || fileName;
+          const objUrl = URL.createObjectURL(photoBlob);
+          $("#img").src = objUrl;
+          $("#btnDownload").href = objUrl;
+          $("#btnDownload").download = fileName;
+        } else {
+          $(".photo").innerHTML = '<span style="color:#fff;padding:20px">Foto tidak ditemukan</span>';
+          ["#btnCopyImg", "#btnDownload"].forEach((s) => $(s).hidden = true);
+        }
+        $("#state").hidden = true;
+        $("#content").hidden = false;
+      } catch (e) {
+        fail("Gagal memuat data. Periksa koneksi lalu muat ulang.");
+      }
+    }
+
+    $("#btnCopy").addEventListener("click", async () => {
+      toast((await copyText(caption)) ? "Caption tersalin ✓" : "Gagal menyalin caption", "ok");
+    });
+
+    $("#btnCopyImg").addEventListener("click", async () => {
+      if (!photoBlob) return;
+      try {
+        if (!window.ClipboardItem) throw 0;
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": toPng(photoBlob) })]);
+        toast("Foto tersalin ✓ — paste di chat WhatsApp", "ok");
+      } catch {
+        toast("Browser tidak mendukung copy foto. Gunakan Download.", "err");
+      }
+    });
+
+    $("#btnShare").addEventListener("click", async () => {
+      await copyText(caption); // cadangan jika caption tidak ikut terkirim
+      const file = photoBlob ? new File([photoBlob], fileName, { type: photoBlob.type }) : null;
+      try {
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], text: caption });
+          return;
+        }
+        if (navigator.share) { await navigator.share({ text: caption }); return; }
+        window.open("https://wa.me/?text=" + encodeURIComponent(caption), "_blank");
+        toast("Perangkat tidak mendukung kirim foto langsung. Download foto lalu kirim manual.", "err");
+      } catch (e) {
+        if (e && e.name === "AbortError") return;
+        toast("Gagal membuka menu bagikan. Caption sudah tersalin.", "err");
+      }
+    });
+
+    load();
+  })();
+  </script>
+</body>
+</html>

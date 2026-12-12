@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#0b2a5b" />
-  <title>Kanvasing Icon Mall — Form Hasil Kunjungan</title>
+  <title>Kanvasing Mall — Form Hasil Kunjungan</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -14,18 +14,39 @@
   <header class="hero">
     <div class="hero-inner">
       <div class="badge">Kanvasing Merchant</div>
-      <h1>Icon Mall</h1>
-      <p>Form pengisian hasil kunjungan tenant</p>
+      <h1 id="heroTitle">Pilih Lokasi Mall</h1>
+      <p id="heroSub">Pilih mall tempat kunjungan hari ini</p>
       <div class="hero-meta">
         <span id="today"></span>
-        <span class="dot"></span>
-        <span>Total hari ini: <b id="countToday">0</b></span>
+        <span class="dot" id="countDot" hidden></span>
+        <span id="countWrap" hidden>Total hari ini: <b id="countToday">0</b></span>
       </div>
     </div>
   </header>
 
   <main class="wrap">
-    <form id="visitForm" class="card" novalidate autocomplete="off">
+    <!-- Layar pilih mall -->
+    <section class="card" id="mallPicker">
+      <div class="card-head">
+        <h2>Lokasi Kunjungan</h2>
+        <span class="req-note">Ketuk untuk memilih</span>
+      </div>
+      <div class="mall-grid" id="mallGrid"></div>
+    </section>
+
+    <form id="visitForm" class="card" novalidate autocomplete="off" hidden>
+      <div class="mall-bar">
+        <div class="mall-current">
+          <span class="mall-pin" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+          </span>
+          <div>
+            <small>Lokasi</small>
+            <b id="mallName">-</b>
+          </div>
+        </div>
+        <button type="button" class="mini" id="btnChangeMall">Ganti Mall</button>
+      </div>
       <div class="card-head">
         <h2>Data Kunjungan</h2>
         <span class="req-note"><i>*</i> wajib diisi</span>
@@ -81,6 +102,40 @@
         <p class="error" id="err-edcLain"></p>
       </section>
 
+      <!-- 4. Foto -->
+      <section class="field" data-field="foto">
+        <span class="label"><span class="num">4</span>Foto Merchant <i>*</i></span>
+        <div class="notice">
+          <b>Wajib terlihat Nama Toko / Nama Tenant</b> (plang atau papan nama) pada foto.
+        </div>
+
+        <input id="foto" type="file" accept="image/*" hidden />
+        <label for="foto" class="dropzone" id="dropzone">
+          <span class="dz-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+          </span>
+          <span class="dz-title">Ambil / Pilih Foto</span>
+          <span class="dz-sub">Kamera atau galeri • otomatis dikompres</span>
+        </label>
+
+        <div class="preview" id="preview" hidden>
+          <img id="previewImg" alt="Pratinjau foto merchant" />
+          <div class="preview-bar">
+            <span id="previewInfo"></span>
+            <div>
+              <label for="foto" class="mini">Ganti</label>
+              <button type="button" class="mini danger" id="btnRemoveFoto">Hapus</button>
+            </div>
+          </div>
+        </div>
+
+        <label class="confirm-check">
+          <input type="checkbox" id="chkVisible" />
+          <span>Saya pastikan nama toko/tenant terlihat jelas di foto</span>
+        </label>
+        <p class="error" id="err-foto"></p>
+      </section>
+
       <button type="submit" class="btn" id="btnSubmit">
         <span class="btn-text">Submit</span>
         <span class="spinner" aria-hidden="true"></span>
@@ -94,6 +149,7 @@
   <div class="modal" id="confirmModal" hidden>
     <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
       <h3 id="confirmTitle">Periksa kembali data</h3>
+      <img id="confirmImg" class="summary-img" alt="" />
       <dl id="confirmList" class="summary"></dl>
       <div class="modal-actions">
         <button type="button" class="btn ghost" id="btnEdit">Ubah</button>

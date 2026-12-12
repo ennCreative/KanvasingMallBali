@@ -12,6 +12,11 @@
   const chkLainnya = $("#chkLainnya");
   const otherGroup = $("#otherGroup");
   const otherBank = $("#otherBank");
+  const fotoInput = $("#foto");
+  const dropzone = $("#dropzone");
+  const preview = $("#preview");
+  const previewImg = $("#previewImg");
+  const chkVisible = $("#chkVisible");
   const btnSubmit = $("#btnSubmit");
   const modal = $("#confirmModal");
   const toastEl = $("#toast");
@@ -25,11 +30,78 @@
     get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
   };
-  const renderCount = () => {
-    const c = store.get("kim_count", {});
-    $("#countToday").textContent = c[todayKey] || 0;
+  // hitungan per mall per hari: { date, malls: { "ICON MALL": 3, ... } }
+  const getCounts = () => {
+    const c = store.get("kim_count2", {});
+    return c.date === todayKey ? c : { date: todayKey, malls: {} };
   };
-  renderCount();
+  const renderCount = () => {
+    $("#countToday").textContent = currentMall ? (getCounts().malls[currentMall] || 0) : 0;
+  };
+
+  // ---------- Pilih Mall ----------
+  const MALLS = ((window.APP_CONFIG || {}).MALLS || []).map((m) => String(m).trim()).filter(Boolean);
+  const mallPicker = $("#mallPicker");
+  let currentMall = "";
+
+  const initials = (name) => {
+    const w = name.split(/\s+/).filter(Boolean);
+    if (w.length === 1) return w[0].slice(0, 3);
+    return (w[0][0] + (/^\d+$/.test(w[1]) ? w[1] : w[1][0])).slice(0, 3);
+  };
+
+  function renderMallGrid() {
+    const last = store.get("kim_last_mall", "");
+    const counts = getCounts().malls;
+    $("#mallGrid").innerHTML = MALLS.map((m) => `
+      <button type="button" class="mall-card${m === last ? " last" : ""}" data-mall="${escapeHtml(m)}">
+        <span class="ini">${escapeHtml(initials(m))}</span>
+        <span>
+          <span class="nm">${escapeHtml(m)}</span><br />
+          <span class="ct">${counts[m] ? counts[m] + " kunjungan hari ini" : "Belum ada kunjungan"}</span>
+        </span>
+      </button>`).join("");
+  }
+
+  function showPicker() {
+    currentMall = "";
+    renderMallGrid();
+    mallPicker.hidden = false;
+    form.hidden = true;
+    $("#heroTitle").textContent = "Pilih Lokasi Mall";
+    $("#heroSub").textContent = "Pilih mall tempat kunjungan hari ini";
+    $("#countWrap").hidden = $("#countDot").hidden = true;
+    document.title = "Kanvasing Mall — Form Hasil Kunjungan";
+    history.replaceState(null, "", location.pathname);
+    window.scrollTo({ top: 0 });
+  }
+
+  function selectMall(m) {
+    if (!MALLS.includes(m)) return showPicker();
+    currentMall = m;
+    store.set("kim_last_mall", m);
+    $("#mallName").textContent = m;
+    $("#heroTitle").textContent = m;
+    $("#heroSub").textContent = "Form pengisian hasil kunjungan tenant";
+    $("#countWrap").hidden = $("#countDot").hidden = false;
+    document.title = "Kanvasing " + m + " — Form Hasil Kunjungan";
+    history.replaceState(null, "", "?mall=" + encodeURIComponent(m));
+    renderCount();
+    mallPicker.hidden = true;
+    form.hidden = false;
+    window.scrollTo({ top: 0 });
+  }
+
+  $("#mallGrid").addEventListener("click", (e) => {
+    const b = e.target.closest(".mall-card");
+    if (b) selectMall(b.dataset.mall);
+  });
+  $("#btnChangeMall").addEventListener("click", () => {
+    const dirty = merchant.value.trim() || edcMandiri.value || photo;
+    if (dirty && !confirm("Data yang sedang diisi akan dikosongkan. Ganti mall?")) return;
+    resetForm();
+    showPicker();
+  });
 
   // ---------- Conditional fields ----------
   edcMandiri.addEventListener("change", () => {
@@ -63,12 +135,76 @@
   }));
   otherBank.addEventListener("input", () => setError("edcLain", ""));
 
+  // ---------- Foto ----------
+  let photo = null; // { dataUrl, w, h, sizeKB }
+  const MAX_SIDE = 1600, QUALITY = 0.82;
+
+  async function compressImage(file) {
+    const img = await new Promise((res, rej) => {
+      const url = URL.createObjectURL(file);
+      const i = new Image();
+      i.onload = () => { URL.revokeObjectURL(url); res(i); };
+      i.onerror = () => { URL.revokeObjectURL(url); rej(new Error("File bukan gambar yang valid.")); };
+      i.src = url;
+    });
+    const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.round(img.naturalWidth * scale), h = Math.round(img.naturalHeight * scale);
+    const cv = document.createElement("canvas");
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    const dataUrl = cv.toDataURL("image/jpeg", QUALITY);
+    return { dataUrl, w, h, sizeKB: Math.round((dataUrl.length * 3) / 4 / 1024) };
+  }
+
+  async function handleFile(file) {
+    if (!file) return;
+    if (!/^image\//.test(file.type)) { setError("foto", "File harus berupa gambar."); return; }
+    const title = dropzone.querySelector(".dz-title");
+    title.textContent = "Memproses foto...";
+    try {
+      photo = await compressImage(file);
+      previewImg.src = photo.dataUrl;
+      $("#previewInfo").textContent = `${photo.w}×${photo.h} • ${photo.sizeKB} KB`;
+      preview.hidden = false;
+      dropzone.hidden = true;
+      chkVisible.checked = false;
+      setError("foto", "");
+    } catch (err) {
+      setError("foto", err.message);
+    } finally {
+      title.textContent = "Ambil / Pilih Foto";
+      fotoInput.value = "";
+    }
+  }
+
+  function clearPhoto() {
+    photo = null;
+    previewImg.removeAttribute("src");
+    preview.hidden = true;
+    dropzone.hidden = false;
+    chkVisible.checked = false;
+  }
+
+  fotoInput.addEventListener("change", () => handleFile(fotoInput.files[0]));
+  $("#btnRemoveFoto").addEventListener("click", clearPhoto);
+  chkVisible.addEventListener("change", () => setError("foto", ""));
+  ["dragenter", "dragover"].forEach((t) => dropzone.addEventListener(t, (e) => {
+    e.preventDefault(); dropzone.classList.add("drag");
+  }));
+  ["dragleave", "drop"].forEach((t) => dropzone.addEventListener(t, (e) => {
+    e.preventDefault(); dropzone.classList.remove("drag");
+  }));
+  dropzone.addEventListener("drop", (e) => handleFile(e.dataTransfer.files[0]));
+
   // ---------- Validation ----------
   function setError(field, msg) {
     const el = $("#err-" + field);
     if (el) el.textContent = msg;
     const section = (field === "mid") ? $('[data-field="edcMandiri"]') : $(`[data-field="${field}"]`);
-    if (section) section.classList.toggle("has-error", !!msg || !!section.querySelector(".error:not(:empty)"));
+    if (section) section.classList.toggle("has-error", !!section.querySelector(".error:not(:empty)"));
   }
 
   function collect() {
@@ -77,6 +213,7 @@
       banks.push(...otherBank.value.split(",").map((s) => s.trim()).filter(Boolean));
     }
     return {
+      mall: currentMall,
       merchant: merchant.value.replace(/\s+/g, " ").trim(),
       edcMandiri: edcMandiri.value,
       mid: edcMandiri.value === "Ada" ? mid.value.trim() : "",
@@ -88,14 +225,18 @@
     let first = null;
     const fail = (f, msg, el) => { setError(f, msg); if (!first) first = el; };
 
+    if (!d.mall) { showPicker(); toast("Pilih mall terlebih dahulu", "err"); return false; }
     if (d.merchant.length < 2) fail("merchant", "Nama merchant wajib diisi.", merchant);
     if (!d.edcMandiri) fail("edcMandiri", "Pilih status EDC Mandiri.", edcMandiri);
     if (d.edcMandiri === "Ada" && !/^\d{5,20}$/.test(d.mid))
       fail("mid", "MID wajib diisi (angka, minimal 5 digit).", mid);
-    const anyChip = chips.some((c) => c.checked);
-    if (!anyChip) fail("edcLain", "Pilih minimal satu, atau pilih \"Tidak ada\".", chips[0]);
+    if (!chips.some((c) => c.checked))
+      fail("edcLain", "Pilih minimal satu, atau pilih \"Tidak ada\".", chips[0]);
     else if (chkLainnya.checked && !otherBank.value.trim())
       fail("edcLain", "Sebutkan nama bank lainnya.", otherBank);
+    if (!photo) fail("foto", "Foto merchant wajib diunggah.", dropzone);
+    else if (!chkVisible.checked)
+      fail("foto", "Centang konfirmasi bahwa nama toko terlihat di foto.", chkVisible);
 
     if (first) {
       first.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -112,7 +253,9 @@
     const d = collect();
     if (!validate(d)) return;
     pending = d;
+    $("#confirmImg").src = photo.dataUrl;
     $("#confirmList").innerHTML = [
+      ["Mall", d.mall],
       ["Merchant", d.merchant],
       ["EDC Mandiri", d.edcMandiri],
       ...(d.mid ? [["MID", d.mid]] : []),
@@ -142,17 +285,21 @@
         method: "POST",
         // text/plain menghindari CORS preflight di Apps Script
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ ...d, device: navigator.userAgent })
+        body: JSON.stringify({
+          ...d,
+          photo: photo.dataUrl.split(",")[1], // base64 JPEG
+          device: navigator.userAgent
+        })
       });
       const out = await res.json();
       if (!out.ok) throw new Error(out.error || "Gagal menyimpan");
 
-      const c = store.get("kim_count", {});
-      c[todayKey] = (c[todayKey] || 0) + 1;
-      store.set("kim_count", { [todayKey]: c[todayKey] });
+      const c = getCounts();
+      c.malls[d.mall] = (c.malls[d.mall] || 0) + 1;
+      store.set("kim_count2", c);
       renderCount();
 
-      toast(`Tersimpan ✓  ${d.merchant}`, "ok");
+      toast(`Tersimpan ✓  ${d.merchant} — ${d.mall}`, "ok");
       resetForm();
     } catch (err) {
       toast("Gagal mengirim: " + (err.message || "periksa koneksi"), "err");
@@ -166,14 +313,15 @@
     form.reset();
     midGroup.hidden = true;
     otherGroup.hidden = true;
-    ["merchant", "edcMandiri", "mid", "edcLain"].forEach((f) => setError(f, ""));
+    clearPhoto();
+    ["merchant", "edcMandiri", "mid", "edcLain", "foto"].forEach((f) => setError(f, ""));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function setLoading(on) {
     btnSubmit.disabled = on;
     btnSubmit.classList.toggle("loading", on);
-    btnSubmit.querySelector(".btn-text").textContent = on ? "Mengirim..." : "Submit";
+    btnSubmit.querySelector(".btn-text").textContent = on ? "Mengunggah..." : "Submit";
   }
 
   let toastTimer;
@@ -188,4 +336,9 @@
     return String(s).replace(/[&<>"']/g, (c) =>
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
+
+  // ---------- Start ----------
+  const fromUrl = new URLSearchParams(location.search).get("mall");
+  if (fromUrl && MALLS.includes(fromUrl.toUpperCase())) selectMall(fromUrl.toUpperCase());
+  else showPicker();
 })();
