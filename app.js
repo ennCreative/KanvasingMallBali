@@ -30,14 +30,35 @@
     get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
   };
-  // hitungan per mall per hari: { date, malls: { "ICON MALL": 3, ... } }
-  const getCounts = () => {
-    const c = store.get("kim_count2", {});
-    return c.date === todayKey ? c : { date: todayKey, malls: {} };
-  };
+  // Jumlah kunjungan diambil dari Spreadsheet = jumlah merchant per mall hari ini (semua petugas).
+  // Cache lokal hanya untuk tampilan awal sambil menunggu data terbaru.
+  let stats = (() => {
+    const c = store.get("kim_stats", null);
+    return c && c.date === todayKey ? c : null;
+  })();
+  const getCounts = () => (stats && stats.malls) || {};
   const renderCount = () => {
-    $("#countToday").textContent = currentMall ? (getCounts().malls[currentMall] || 0) : 0;
+    $("#countToday").textContent = !currentMall ? 0 : (stats ? (getCounts()[currentMall] || 0) : "…");
   };
+  function applyStats(st) {
+    if (!st || !st.malls) return;
+    stats = st;
+    store.set("kim_stats", st);
+    renderCount();
+    if (!mallPicker.hidden) renderMallGrid();
+  }
+  let statsBusy = false;
+  async function fetchStats() {
+    const url = (window.APP_CONFIG || {}).SCRIPT_URL || "";
+    if (statsBusy || !/^https:\/\/script\.google\.com\//.test(url)) return;
+    statsBusy = true;
+    try {
+      const res = await fetch(url + "?stats=1");
+      const out = await res.json();
+      if (out.ok) applyStats(out.stats);
+    } catch {} finally { statsBusy = false; }
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) fetchStats(); });
 
   // ---------- Pilih Mall ----------
   const MALLS = ((window.APP_CONFIG || {}).MALLS || []).map((m) => String(m).trim()).filter(Boolean);
@@ -52,13 +73,13 @@
 
   function renderMallGrid() {
     const last = store.get("kim_last_mall", "");
-    const counts = getCounts().malls;
+    const counts = getCounts();
     $("#mallGrid").innerHTML = MALLS.map((m) => `
       <button type="button" class="mall-card${m === last ? " last" : ""}" data-mall="${escapeHtml(m)}">
         <span class="ini">${escapeHtml(initials(m))}</span>
         <span>
           <span class="nm">${escapeHtml(m)}</span><br />
-          <span class="ct">${counts[m] ? counts[m] + " kunjungan hari ini" : "Belum ada kunjungan"}</span>
+          <span class="ct">${!stats ? "Memuat..." : counts[m] ? counts[m] + " merchant hari ini" : "Belum ada kunjungan"}</span>
         </span>
       </button>`).join("");
   }
@@ -87,6 +108,7 @@
     document.title = "Kanvasing " + m + " — Form Hasil Kunjungan";
     history.replaceState(null, "", "?mall=" + encodeURIComponent(m));
     renderCount();
+    fetchStats();
     mallPicker.hidden = true;
     form.hidden = false;
     window.scrollTo({ top: 0 });
@@ -294,10 +316,7 @@
       const out = await res.json();
       if (!out.ok) throw new Error(out.error || "Gagal menyimpan");
 
-      const c = getCounts();
-      c.malls[d.mall] = (c.malls[d.mall] || 0) + 1;
-      store.set("kim_count2", c);
-      renderCount();
+      if (out.stats) applyStats(out.stats); else fetchStats();
 
       toast(`Tersimpan ✓  ${d.merchant} — ${d.mall}`, "ok");
       resetForm();
@@ -341,4 +360,5 @@
   const fromUrl = new URLSearchParams(location.search).get("mall");
   if (fromUrl && MALLS.includes(fromUrl.toUpperCase())) selectMall(fromUrl.toUpperCase());
   else showPicker();
+  fetchStats();
 })();
