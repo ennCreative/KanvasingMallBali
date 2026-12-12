@@ -84,35 +84,135 @@
       </button>`).join("");
   }
 
+  const mallReport = $("#mallReport");
+  const views = { picker: mallPicker, report: mallReport, form: form };
+  function showView(name) {
+    Object.keys(views).forEach((k) => { views[k].hidden = k !== name; });
+    window.scrollTo({ top: 0 });
+  }
+
   function showPicker() {
     currentMall = "";
     renderMallGrid();
-    mallPicker.hidden = false;
-    form.hidden = true;
+    showView("picker");
     $("#heroTitle").textContent = "Pilih Lokasi Mall";
     $("#heroSub").textContent = "Pilih mall tempat kunjungan hari ini";
     $("#countWrap").hidden = $("#countDot").hidden = true;
     document.title = "Kanvasing Mall — Form Hasil Kunjungan";
     history.replaceState(null, "", location.pathname);
-    window.scrollTo({ top: 0 });
+  }
+
+  function setMall(m) {
+    currentMall = m;
+    store.set("kim_last_mall", m);
+    $("#mallName").textContent = m;
+    $("#rpMall").textContent = m;
+    $("#heroTitle").textContent = m;
+    $("#countWrap").hidden = $("#countDot").hidden = false;
+    renderCount();
   }
 
   function selectMall(m) {
     if (!MALLS.includes(m)) return showPicker();
-    currentMall = m;
-    store.set("kim_last_mall", m);
-    $("#mallName").textContent = m;
-    $("#heroTitle").textContent = m;
-    $("#heroSub").textContent = "Form pengisian hasil kunjungan tenant";
-    $("#countWrap").hidden = $("#countDot").hidden = false;
-    document.title = "Kanvasing " + m + " — Form Hasil Kunjungan";
-    history.replaceState(null, "", "?mall=" + encodeURIComponent(m));
-    renderCount();
-    fetchStats();
-    mallPicker.hidden = true;
-    form.hidden = false;
-    window.scrollTo({ top: 0 });
+    setMall(m);
+    showReport();
   }
+
+  // ---------- Report per mall ----------
+  let report = null, rpFilter = "non", rpBusy = false;
+
+  function showReport() {
+    $("#heroSub").textContent = "Report hasil kanvasing";
+    document.title = "Report " + currentMall + " — Kanvasing Mall";
+    history.replaceState(null, "", "?mall=" + encodeURIComponent(currentMall));
+    const cached = store.get("kim_report_" + currentMall, null);
+    renderReport(cached && cached.mall === currentMall ? cached : null);
+    showView("report");
+    loadReport();
+  }
+
+  function showForm() {
+    $("#heroSub").textContent = "Form pengisian hasil kunjungan tenant";
+    document.title = "Kanvasing " + currentMall + " — Form Hasil Kunjungan";
+    history.replaceState(null, "", "?mall=" + encodeURIComponent(currentMall) + "&view=form");
+    showView("form");
+    fetchStats();
+  }
+
+  async function loadReport() {
+    const url = (window.APP_CONFIG || {}).SCRIPT_URL || "";
+    if (!/^https:\/\/script\.google\.com\//.test(url)) {
+      $("#rpSub").textContent = "URL Apps Script belum diatur di config.js";
+      return;
+    }
+    if (rpBusy) return;
+    rpBusy = true;
+    const mall = currentMall;
+    $("#btnRefresh").classList.add("spin");
+    try {
+      const res = await fetch(url + "?report=" + encodeURIComponent(mall));
+      const out = await res.json();
+      if (!out.ok) throw new Error(out.error);
+      store.set("kim_report_" + mall, out.report);
+      if (currentMall === mall) renderReport(out.report);
+    } catch (e) {
+      if (currentMall === mall) $("#rpSub").textContent = "Gagal memuat data. Ketuk ↻ untuk coba lagi.";
+    } finally {
+      rpBusy = false;
+      $("#btnRefresh").classList.remove("spin");
+    }
+  }
+
+  function renderReport(r) {
+    report = r;
+    if (!r) {
+      ["#stTotal", "#stYes", "#stNo"].forEach((s) => ($(s).textContent = "–"));
+      ["#stTotalNote", "#stYesNote", "#stNoNote"].forEach((s) => ($(s).innerHTML = "&nbsp;"));
+      $("#rpSub").textContent = "Memuat data...";
+      $("#shareFill").style.width = "0%";
+      $("#sharePct").textContent = "0%";
+      $("#merchantList").innerHTML = '<li class="empty">Memuat...</li>';
+      return;
+    }
+    const pct = (a) => (r.total ? Math.round((a / r.total) * 100) : 0);
+    $("#stTotal").textContent = r.total;
+    $("#stTotalNote").textContent = `${r.today} merchant dikunjungi hari ini`;
+    $("#stYes").textContent = r.mandiri;
+    $("#stYesNote").textContent = `${pct(r.mandiri)}% • hari ini ${r.mandiriToday}`;
+    $("#stNo").textContent = r.non;
+    $("#stNoNote").textContent = `${pct(r.non)}% • hari ini ${r.nonToday}`;
+    $("#shareFill").style.width = pct(r.mandiri) + "%";
+    $("#sharePct").textContent = pct(r.mandiri) + "%";
+    $("#tabNon").textContent = r.non;
+    $("#tabAda").textContent = r.mandiri;
+    $("#tabAll").textContent = r.total;
+    $("#rpSub").textContent = "Total merchant unik yang sudah dikunjungi • diperbarui " +
+      new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+    renderList();
+  }
+
+  function renderList() {
+    const list = (report && report.merchants || []).filter((m) =>
+      rpFilter === "all" ? true : rpFilter === "ada" ? m.edc === "Ada" : m.edc !== "Ada");
+    $("#merchantList").innerHTML = list.length ? list.map((m) => `
+      <li>
+        <div>
+          <div class="mn">${escapeHtml(m.name)}</div>
+          <div class="mm">${m.edc === "Ada" && m.mid ? "MID " + escapeHtml(m.mid) + " • " : ""}Bank lain: ${escapeHtml(m.lain || "-")}<br />${escapeHtml(m.time)}</div>
+        </div>
+        <div>${m.today ? '<span class="tag new">Baru</span>' : ""}<span class="tag ${m.edc === "Ada" ? "ada" : "non"}">${m.edc === "Ada" ? "Mandiri" : "Belum"}</span></div>
+      </li>`).join("") : '<li class="empty">Belum ada data</li>';
+  }
+
+  document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === t));
+    rpFilter = t.dataset.filter;
+    renderList();
+  }));
+  $("#btnRefresh").addEventListener("click", loadReport);
+  $("#btnGoForm").addEventListener("click", showForm);
+  $("#btnReportBack").addEventListener("click", showPicker);
+  $("#btnShowReport").addEventListener("click", showReport);
 
   $("#mallGrid").addEventListener("click", (e) => {
     const b = e.target.closest(".mall-card");
@@ -349,6 +449,7 @@
       if (!out.ok) throw new Error(out.error || "Gagal menyimpan");
 
       if (out.stats) applyStats(out.stats); else fetchStats();
+      store.set("kim_report_" + d.mall, null); // report dimuat ulang saat dibuka
 
       toast(`Tersimpan ✓  ${d.merchant} — ${d.mall}`, "ok");
       resetForm();
@@ -398,8 +499,11 @@
   }
 
   // ---------- Start ----------
-  const fromUrl = new URLSearchParams(location.search).get("mall");
-  if (fromUrl && MALLS.includes(fromUrl.toUpperCase())) selectMall(fromUrl.toUpperCase());
-  else showPicker();
+  const qp = new URLSearchParams(location.search);
+  const fromUrl = (qp.get("mall") || "").toUpperCase();
+  if (MALLS.includes(fromUrl)) {
+    setMall(fromUrl);
+    if (qp.get("view") === "form") showForm(); else showReport();
+  } else showPicker();
   fetchStats();
 })();
