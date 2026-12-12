@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b2a5b" />
+  <title>Kanvasing Icon Mall — Form Hasil Kunjungan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="badge">Kanvasing Merchant</div>
+      <h1>Icon Mall</h1>
+      <p>Form pengisian hasil kunjungan tenant</p>
+      <div class="hero-meta">
+        <span id="today"></span>
+        <span class="dot"></span>
+        <span>Total hari ini: <b id="countToday">0</b></span>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <form id="visitForm" class="card" novalidate autocomplete="off">
+      <div class="card-head">
+        <h2>Data Kunjungan</h2>
+        <span class="req-note"><i>*</i> wajib diisi</span>
+      </div>
+
+      <!-- 1. Nama Merchant -->
+      <section class="field" data-field="merchant">
+        <label for="merchant" class="label"><span class="num">1</span>Nama Merchant <i>*</i></label>
+        <p class="hint">Tulis nama tenant sesuai yang tertera di plang/papan nama.</p>
+        <input id="merchant" name="merchant" type="text" maxlength="100"
+               placeholder="Contoh: Kopi Kenangan" autocapitalize="words" required />
+        <p class="error" id="err-merchant"></p>
+      </section>
+
+      <!-- 2. EDC Mandiri -->
+      <section class="field" data-field="edcMandiri">
+        <label for="edcMandiri" class="label"><span class="num">2</span>EDC Mandiri <i>*</i></label>
+        <div class="select-wrap">
+          <select id="edcMandiri" name="edcMandiri" required>
+            <option value="" selected disabled>— Pilih —</option>
+            <option value="Ada">Ada</option>
+            <option value="Tidak Ada">Tidak ada</option>
+          </select>
+        </div>
+        <p class="error" id="err-edcMandiri"></p>
+
+        <div class="subfield" id="midGroup" hidden>
+          <label for="mid" class="label sub">MID (Merchant ID) <i>*</i></label>
+          <p class="hint">Lihat di struk/stiker EDC Mandiri. Hanya angka.</p>
+          <input id="mid" name="mid" type="text" inputmode="numeric" pattern="[0-9]*"
+                 maxlength="20" placeholder="Contoh: 71000123456" />
+          <p class="error" id="err-mid"></p>
+        </div>
+      </section>
+
+      <!-- 3. EDC Bank Lain -->
+      <section class="field" data-field="edcLain">
+        <span class="label"><span class="num">3</span>EDC Bank Lain <i>*</i></span>
+        <p class="hint">Pilih semua EDC bank lain yang ada di merchant.</p>
+        <div class="chips" id="bankChips">
+          <label class="chip"><input type="checkbox" value="BCA" /><span>BCA</span></label>
+          <label class="chip"><input type="checkbox" value="BRI" /><span>BRI</span></label>
+          <label class="chip"><input type="checkbox" value="BNI" /><span>BNI</span></label>
+          <label class="chip"><input type="checkbox" value="BSI" /><span>BSI</span></label>
+          <label class="chip"><input type="checkbox" value="CIMB Niaga" /><span>CIMB Niaga</span></label>
+          <label class="chip"><input type="checkbox" value="Lainnya" id="chkLainnya" /><span>Lainnya</span></label>
+          <label class="chip chip-none"><input type="checkbox" value="Tidak Ada" id="chkNone" /><span>Tidak ada</span></label>
+        </div>
+        <div class="subfield" id="otherGroup" hidden>
+          <label for="otherBank" class="label sub">Sebutkan bank lainnya <i>*</i></label>
+          <input id="otherBank" type="text" maxlength="80" placeholder="Contoh: Danamon, Permata" />
+        </div>
+        <p class="error" id="err-edcLain"></p>
+      </section>
+
+      <button type="submit" class="btn" id="btnSubmit">
+        <span class="btn-text">Submit</span>
+        <span class="spinner" aria-hidden="true"></span>
+      </button>
+    </form>
+
+    <p class="foot">Data tersimpan otomatis ke Google Spreadsheet.</p>
+  </main>
+
+  <!-- Modal konfirmasi -->
+  <div class="modal" id="confirmModal" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <h3 id="confirmTitle">Periksa kembali data</h3>
+      <dl id="confirmList" class="summary"></dl>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="btnEdit">Ubah</button>
+        <button type="button" class="btn" id="btnConfirm">Kirim</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
