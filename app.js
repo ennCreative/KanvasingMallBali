@@ -142,7 +142,30 @@
   merchant.addEventListener("input", () => setError("merchant", ""));
   merchant.addEventListener("blur", () => {
     merchant.value = merchant.value.replace(/\s+/g, " ").trim();
+    if (merchant.value.length >= 2) checkField("merchant");
   });
+  mid.addEventListener("blur", () => {
+    if (mid.value.length >= 5) checkField("mid");
+  });
+
+  // ---------- Cek data ganda (MID sama / nama sama di mall yang sama) ----------
+  async function checkDuplicate(q) {
+    const url = (window.APP_CONFIG || {}).SCRIPT_URL || "";
+    if (!/^https:\/\/script\.google\.com\//.test(url)) return null;
+    const qs = new URLSearchParams({ check: 1, mall: currentMall, merchant: q.merchant || "", mid: q.mid || "" });
+    const res = await fetch(url + "?" + qs);
+    const out = await res.json();
+    return out.ok && out.duplicate ? out : null;
+  }
+
+  async function checkField(field) {
+    const val = field === "mid" ? mid.value : merchant.value;
+    try {
+      const dup = await checkDuplicate(field === "mid" ? { mid: val } : { merchant: val });
+      const now = field === "mid" ? mid.value : merchant.value;
+      if (dup && now === val) setError(dup.field, "⚠️ " + dup.error);
+    } catch { /* offline: server tetap mengecek saat submit */ }
+  }
 
   chips.forEach((c) => c.addEventListener("change", () => {
     if (c === chkNone && c.checked) {
@@ -270,10 +293,18 @@
   // ---------- Submit flow ----------
   let pending = null;
 
-  form.addEventListener("submit", (e) => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (btnSubmit.disabled) return;
     const d = collect();
     if (!validate(d)) return;
+
+    setLoading(true, "Mengecek data...");
+    let dup = null;
+    try { dup = await checkDuplicate(d); } catch { /* server tetap mengecek saat kirim */ }
+    setLoading(false);
+    if (dup) return showDuplicate(dup);
+
     pending = d;
     $("#confirmImg").src = photo.dataUrl;
     $("#confirmList").innerHTML = [
@@ -314,6 +345,7 @@
         })
       });
       const out = await res.json();
+      if (out.duplicate) { showDuplicate(out); return; }
       if (!out.ok) throw new Error(out.error || "Gagal menyimpan");
 
       if (out.stats) applyStats(out.stats); else fetchStats();
@@ -337,10 +369,19 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function setLoading(on) {
+  function setLoading(on, text) {
     btnSubmit.disabled = on;
     btnSubmit.classList.toggle("loading", on);
-    btnSubmit.querySelector(".btn-text").textContent = on ? "Mengunggah..." : "Submit";
+    btnSubmit.querySelector(".btn-text").textContent = on ? (text || "Mengunggah...") : "Submit";
+  }
+
+  function showDuplicate(dup) {
+    const field = dup.field === "mid" ? "mid" : "merchant";
+    setError(field, "⚠️ " + dup.error);
+    const el = field === "mid" ? mid : merchant;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(() => el.focus({ preventScroll: true }), 250);
+    toast("Ditolak: data sudah ada", "err");
   }
 
   let toastTimer;
