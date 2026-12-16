@@ -73,13 +73,13 @@ i { color: var(--danger); font-style: normal; }
 }
 .hint { margin: 6px 0 10px; color: var(--muted); font-size: 13px; line-height: 1.45; }
 
-input[type="text"], select {
+input[type="text"], select, textarea {
   width: 100%; font: inherit; font-size: 16px; color: var(--text);
   background: #fbfcfe; border: 1.5px solid var(--line); border-radius: var(--radius);
   padding: 13px 14px; outline: none; transition: border-color .15s, box-shadow .15s, background .15s;
   appearance: none; -webkit-appearance: none;
 }
-input[type="text"]:focus, select:focus {
+input[type="text"]:focus, select:focus, textarea:focus {
   border-color: var(--navy-2); background: #fff;
   box-shadow: 0 0 0 4px rgba(18, 58, 122, .12);
 }
@@ -213,6 +213,25 @@ select:invalid { color: var(--muted); }
 .tag.non { background: #fdecef; color: var(--danger); }
 .tag.new { background: var(--gold-soft); color: #8a6400; margin-right: 4px; }
 .mlist .empty { justify-content: center; color: var(--muted); font-size: 13px; padding: 22px 12px; }
+
+textarea { resize: vertical; min-height: 84px; line-height: 1.45; }
+.counter { text-align: right; font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+
+/* Segment */
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.seg-opt { position: relative; cursor: pointer; }
+.seg-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.seg-opt span {
+  display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px;
+  padding: 10px; border-radius: 12px; border: 1.5px solid var(--line); background: #fbfcfe;
+  font-weight: 700; font-size: 14px; text-align: center; transition: all .15s;
+}
+.seg-opt input:checked + span { background: var(--navy); border-color: var(--navy); color: #fff; }
+.seg-opt input:checked + span::before { content: "✓"; color: var(--gold); font-weight: 800; }
+.seg-opt input:focus-visible + span { box-shadow: 0 0 0 4px rgba(18, 58, 122, .18); }
+.field.has-error .seg-opt span { border-color: var(--danger); }
+
+.seg-tag { display: inline-block; vertical-align: middle; margin-left: 4px; padding: 2px 7px; border-radius: 6px; background: #eef1f6; color: var(--navy-2); font-size: 11px; font-weight: 700; }
 
 /* Foto */
 .notice {
