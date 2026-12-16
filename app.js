@@ -12,6 +12,8 @@
   const chkLainnya = $("#chkLainnya");
   const otherGroup = $("#otherGroup");
   const otherBank = $("#otherBank");
+  const segRadios = [...document.querySelectorAll('input[name="segment"]')];
+  const keterangan = $("#keterangan");
   const fotoInput = $("#foto");
   const dropzone = $("#dropzone");
   const preview = $("#preview");
@@ -193,14 +195,14 @@
 
   function renderList() {
     const list = (report && report.merchants || []).filter((m) =>
-      rpFilter === "all" ? true : rpFilter === "ada" ? m.edc === "Ada" : m.edc !== "Ada");
+      rpFilter === "all" ? true : rpFilter === "ada" ? m.edc === "Ya" : m.edc !== "Ya");
     $("#merchantList").innerHTML = list.length ? list.map((m) => `
       <li>
         <div>
-          <div class="mn">${escapeHtml(m.name)}</div>
-          <div class="mm">${m.edc === "Ada" && m.mid ? "MID " + escapeHtml(m.mid) + " • " : ""}Bank lain: ${escapeHtml(m.lain || "-")}<br />${escapeHtml(m.time)}</div>
+          <div class="mn">${escapeHtml(m.name)}${m.segment && m.segment !== "-" ? ` <span class="seg-tag">${escapeHtml(m.segment)}</span>` : ""}</div>
+          <div class="mm">${m.edc === "Ya" && m.mid ? "MID " + escapeHtml(m.mid) + " • " : ""}Bank lain: ${escapeHtml(m.lain || "-")}${m.ket ? "<br />📝 " + escapeHtml(m.ket) : ""}<br />${escapeHtml(m.time)}</div>
         </div>
-        <div>${m.today ? '<span class="tag new">Baru</span>' : ""}<span class="tag ${m.edc === "Ada" ? "ada" : "non"}">${m.edc === "Ada" ? "Mandiri" : "Belum"}</span></div>
+        <div>${m.today ? '<span class="tag new">Baru</span>' : ""}<span class="tag ${m.edc === "Ya" ? "ada" : "non"}">${m.edc === "Ya" ? "Mandiri" : "Belum"}</span></div>
       </li>`).join("") : '<li class="empty">Belum ada data</li>';
   }
 
@@ -227,12 +229,15 @@
 
   // ---------- Conditional fields ----------
   edcMandiri.addEventListener("change", () => {
-    const ada = edcMandiri.value === "Ada";
+    const ada = edcMandiri.value === "Ya";
     midGroup.hidden = !ada;
     if (ada) setTimeout(() => mid.focus(), 50);
     else { mid.value = ""; setError("mid", ""); }
     setError("edcMandiri", "");
   });
+
+  segRadios.forEach((r) => r.addEventListener("change", () => setError("segment", "")));
+  keterangan.addEventListener("input", () => { $("#ketCount").textContent = keterangan.value.length; });
 
   mid.addEventListener("input", () => {
     mid.value = mid.value.replace(/\D/g, "");
@@ -361,8 +366,10 @@
       mall: currentMall,
       merchant: merchant.value.replace(/\s+/g, " ").trim(),
       edcMandiri: edcMandiri.value,
-      mid: edcMandiri.value === "Ada" ? mid.value.trim() : "",
-      edcLain: banks.join(", ")
+      segment: (segRadios.find((r) => r.checked) || {}).value || "",
+      mid: edcMandiri.value === "Ya" ? mid.value.trim() : "",
+      edcLain: banks.join(", "),
+      keterangan: keterangan.value.replace(/[ \t]+/g, " ").trim()
     };
   }
 
@@ -372,8 +379,9 @@
 
     if (!d.mall) { showPicker(); toast("Pilih mall terlebih dahulu", "err"); return false; }
     if (d.merchant.length < 2) fail("merchant", "Nama merchant wajib diisi.", merchant);
-    if (!d.edcMandiri) fail("edcMandiri", "Pilih status EDC Mandiri.", edcMandiri);
-    if (d.edcMandiri === "Ada" && !/^\d{5,20}$/.test(d.mid))
+    if (!d.segment) fail("segment", "Pilih segment merchant.", segRadios[0]);
+    if (!d.edcMandiri) fail("edcMandiri", "Pilih Ya atau Tidak.", edcMandiri);
+    if (d.edcMandiri === "Ya" && !/^\d{5,20}$/.test(d.mid))
       fail("mid", "MID wajib diisi (angka, minimal 5 digit).", mid);
     if (!chips.some((c) => c.checked))
       fail("edcLain", "Pilih minimal satu, atau pilih \"Tidak ada\".", chips[0]);
@@ -410,9 +418,11 @@
     $("#confirmList").innerHTML = [
       ["Mall", d.mall],
       ["Merchant", d.merchant],
-      ["EDC Mandiri", d.edcMandiri],
+      ["Segment", d.segment],
+      ["Mandiri", d.edcMandiri],
       ...(d.mid ? [["MID", d.mid]] : []),
-      ["EDC Bank Lain", d.edcLain]
+      ["Bank Lain", d.edcLain],
+      ...(d.keterangan ? [["Keterangan", d.keterangan]] : [])
     ].map(([k, v]) => `<dt>${k}</dt><dd>${escapeHtml(v)}</dd>`).join("");
     modal.hidden = false;
   });
@@ -466,7 +476,8 @@
     midGroup.hidden = true;
     otherGroup.hidden = true;
     clearPhoto();
-    ["merchant", "edcMandiri", "mid", "edcLain", "foto"].forEach((f) => setError(f, ""));
+    $("#ketCount").textContent = 0;
+    ["merchant", "segment", "edcMandiri", "mid", "edcLain", "foto"].forEach((f) => setError(f, ""));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
