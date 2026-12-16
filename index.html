@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261212-3" />
+  <link rel="stylesheet" href="style.css?v=20261216-1" />
 </head>
 <body>
   <header class="hero">
@@ -113,29 +113,42 @@
         <span class="req-note"><i>*</i> wajib diisi</span>
       </div>
 
-      <!-- 1. Nama Merchant -->
+      <!-- 1. Merchant -->
       <section class="field" data-field="merchant">
-        <label for="merchant" class="label"><span class="num">1</span>Nama Merchant <i>*</i></label>
+        <label for="merchant" class="label"><span class="num">1</span>Merchant <i>*</i></label>
         <p class="hint">Tulis nama tenant sesuai yang tertera di plang/papan nama.</p>
         <input id="merchant" name="merchant" type="text" maxlength="100"
                placeholder="Contoh: Kopi Kenangan" autocapitalize="words" required />
         <p class="error" id="err-merchant"></p>
       </section>
 
-      <!-- 2. EDC Mandiri -->
+      <!-- 2. Segment -->
+      <section class="field" data-field="segment">
+        <span class="label"><span class="num">2</span>Segment <i>*</i></span>
+        <div class="seg" id="segmentGroup" role="radiogroup" aria-label="Segment">
+          <label class="seg-opt"><input type="radio" name="segment" value="Mass Retail" /><span>Mass Retail</span></label>
+          <label class="seg-opt"><input type="radio" name="segment" value="Anchor" /><span>Anchor</span></label>
+          <label class="seg-opt"><input type="radio" name="segment" value="Anchor 1" /><span>Anchor 1</span></label>
+          <label class="seg-opt"><input type="radio" name="segment" value="Anchor 2" /><span>Anchor 2</span></label>
+        </div>
+        <p class="error" id="err-segment"></p>
+      </section>
+
+      <!-- 3. Mandiri -->
       <section class="field" data-field="edcMandiri">
-        <label for="edcMandiri" class="label"><span class="num">2</span>EDC Mandiri <i>*</i></label>
+        <label for="edcMandiri" class="label"><span class="num">3</span>Mandiri <i>*</i></label>
+        <p class="hint">Apakah merchant sudah menggunakan EDC Mandiri?</p>
         <div class="select-wrap">
           <select id="edcMandiri" name="edcMandiri" required>
             <option value="" selected disabled>— Pilih —</option>
-            <option value="Ada">Ada</option>
-            <option value="Tidak Ada">Tidak ada</option>
+            <option value="Ya">Ya</option>
+            <option value="Tidak">Tidak</option>
           </select>
         </div>
         <p class="error" id="err-edcMandiri"></p>
 
         <div class="subfield" id="midGroup" hidden>
-          <label for="mid" class="label sub">MID (Merchant ID) <i>*</i></label>
+          <label for="mid" class="label sub">MID <i>*</i></label>
           <p class="hint">Lihat di struk/stiker EDC Mandiri. Hanya angka.</p>
           <input id="mid" name="mid" type="text" inputmode="numeric" pattern="[0-9]*"
                  maxlength="20" placeholder="Contoh: 71000123456" />
@@ -143,9 +156,9 @@
         </div>
       </section>
 
-      <!-- 3. EDC Bank Lain -->
+      <!-- 4. Bank Lain -->
       <section class="field" data-field="edcLain">
-        <span class="label"><span class="num">3</span>EDC Bank Lain <i>*</i></span>
+        <span class="label"><span class="num">4</span>Bank Lain <i>*</i></span>
         <p class="hint">Pilih semua EDC bank lain yang ada di merchant.</p>
         <div class="chips" id="bankChips">
           <label class="chip"><input type="checkbox" value="BCA" /><span>BCA</span></label>
@@ -163,9 +176,18 @@
         <p class="error" id="err-edcLain"></p>
       </section>
 
+      <!-- 5. Keterangan -->
+      <section class="field" data-field="keterangan">
+        <label for="keterangan" class="label"><span class="num">5</span>Keterangan</label>
+        <p class="hint">Opsional. Catatan hasil kunjungan, misalnya: tertarik, minta dihubungi, PIC, dll.</p>
+        <textarea id="keterangan" name="keterangan" rows="3" maxlength="500"
+                  placeholder="Contoh: Owner tertarik, minta follow up minggu depan"></textarea>
+        <div class="counter"><span id="ketCount">0</span>/500</div>
+      </section>
+
       <!-- 4. Foto -->
       <section class="field" data-field="foto">
-        <span class="label"><span class="num">4</span>Foto Merchant <i>*</i></span>
+        <span class="label"><span class="num">6</span>Foto Merchant <i>*</i></span>
         <div class="notice">
           <b>Wajib terlihat Nama Toko / Nama Tenant</b> (plang atau papan nama) pada foto.
         </div>
@@ -222,7 +244,7 @@
   <!-- Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="config.js?v=20261212-3"></script>
-  <script src="app.js?v=20261212-3"></script>
+  <script src="config.js?v=20261216-1"></script>
+  <script src="app.js?v=20261216-1"></script>
 </body>
 </html>
